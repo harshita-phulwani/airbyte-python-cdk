@@ -107,3 +107,41 @@ def test_flatten_fields(flatten_lists, input_record, expected_output):
     flattener = FlattenFields(flatten_lists=flatten_lists)
     flattener.transform(input_record)
     assert input_record == expected_output
+
+
+
+@pytest.mark.parametrize(
+    "input_record, expected_output",
+    [
+        pytest.param(
+            {"customer": {"id": 42, "name": "Ada"}, "id": 1},
+            {"id": 1, "name": "Ada", "customer.id": 42},
+            id="nested key before root key",
+        ),
+        pytest.param(
+            {"id": 1, "customer": {"id": 42, "name": "Ada"}},
+            {"id": 1, "name": "Ada", "customer.id": 42},
+            id="root key before nested key",
+        ),
+        pytest.param(
+            {"w": {"id": 1, "c": {"id": 2}}},
+            {"id": 2, "w.id": 1},
+            id="nested sibling collision",
+        ),
+        pytest.param(
+            {"x": {"a": {"id": 1}}, "y": {"a": {"id": 2}}, "id": 0},
+            {"id": 0, "a.id": 2, "x.a.id": 1},
+            id="longer parent path collision",
+        ),
+    ],
+)
+def test_flatten_fields_preserves_colliding_values(input_record, expected_output):
+    FlattenFields().transform(input_record)
+    assert input_record == expected_output
+
+
+def test_flatten_fields_rejects_ambiguous_dotted_path_without_mutating_record():
+    record = {"a": {"id": 1}, "id": 2, "a.id": 3}
+    with pytest.raises(ValueError, match="key collision"):
+        FlattenFields().transform(record)
+    assert record == {"a": {"id": 1}, "id": 2, "a.id": 3}
